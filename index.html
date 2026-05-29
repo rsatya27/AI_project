@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Song Genre Predictor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg:       #0a0a0f;
+      --surface:  #13131a;
+      --border:   #252535;
+      --accent:   #c8f032;
+      --accent2:  #7b5ef8;
+      --text:     #e8e8f0;
+      --muted:    #6b6b80;
+      --track-bg: #1e1e2e;
+      --font-mono: 'Space Mono', monospace;
+      --font-display: 'Syne', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--text); font-family: var(--font-mono);
+      min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 40px 20px 80px;
+      background-image: radial-gradient(ellipse 60% 40% at 70% 10%, rgba(123,94,248,0.08) 0%, transparent 70%);
+    }
+
+    header { width: 100%; max-width: 760px; margin-bottom: 40px; display: flex; align-items: flex-end; gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 24px; }
+    .header-text h1 { font-family: var(--font-display); font-size: 1.6rem; font-weight: 800; }
+    .header-text p { font-size: 0.7rem; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.1em; }
+    
+    .status-dot { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 0.65rem; color: var(--muted); text-transform: uppercase; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.online { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .dot.error { background: #f03c3c; }
+
+    main { width: 100%; max-width: 760px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 600px) { main { grid-template-columns: 1fr; } }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+    .card-title { font-family: var(--font-display); font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; color: var(--muted); margin-bottom: 20px; }
+    
+    .search-box { display: flex; gap: 8px; margin-bottom: 20px; }
+    input[type="text"] {
+      flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+      padding: 12px; color: var(--text); font-family: var(--font-mono); font-size: 0.85rem; outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent2); }
+    
+    button.search-btn {
+      background: var(--accent); border: none; color: #0a0a0f; font-family: var(--font-mono);
+      font-weight: 700; font-size: 0.8rem; padding: 0 18px; border-radius: 6px; cursor: pointer;
+    }
+    button.search-btn:hover { opacity: 0.9; }
+
+    .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+    .profile-item { background: rgba(255,255,255,0.02); border: 1px solid var(--border); padding: 10px; border-radius: 6px; }
+    .profile-lbl { font-size: 0.55rem; color: var(--muted); text-transform: uppercase; }
+    .profile-val { font-size: 0.85rem; color: var(--text); font-weight: 700; margin-top: 2px; }
+
+    .genre-name { font-family: var(--font-display); font-size: 2rem; font-weight: 800; color: var(--accent); text-shadow: 0 0 30px rgba(200, 240, 50, 0.2); }
+    .matched-meta { font-size: 0.75rem; color: var(--muted); margin-bottom: 16px; border-bottom: 1px dashed var(--border); padding-bottom: 12px; }
+    .matched-meta span { color: var(--text); font-weight: 700; }
+
+    .prob-row { display: grid; grid-template-columns: 90px 1fr 36px; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .prob-bar-track { height: 4px; background: var(--track-bg); border-radius: 2px; overflow: hidden; }
+    .prob-bar-fill { height: 100%; background: var(--accent2); width: 0%; transition: width 0.4s ease; }
+    .prob-row:first-child .prob-bar-fill { background: var(--accent); }
+    .prob-genre, .prob-pct { font-size: 0.62rem; }
+
+    .song-list { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+    .song-item { display: flex; padding: 6px 8px; background: rgba(255,255,255,0.02); border-radius: 6px; font-size: 0.68rem; }
+    .song-rank { color: var(--accent); font-weight: bold; width: 22px; }
+    .song-title { color: var(--text); font-weight: 700; }
+    .song-artist { color: var(--muted); font-size: 0.62rem; }
+
+    .presets-card { grid-column: 1 / -1; }
+    .presets-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .preset-btn { background: transparent; border: 1px solid var(--border); color: var(--text); font-family: var(--font-mono); font-size: 0.65rem; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+    .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .error-msg { color: #f08080; background: rgba(240, 60, 60, 0.08); border: 1px solid rgba(240, 60, 60, 0.3); padding: 12px; border-radius: 6px; font-size: 0.7rem; margin-top: 12px; display: none; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-text">
+      <h1>AI Genre Guesser</h1>
+      <p>Enter song title → Analyze Audio Profile → Predict Classification</p>
+    </div>
+    <div class="status-dot">
+      <div class="dot" id="statusDot"></div>
+      <span id="statusText">connecting…</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="card">
+      <div class="card-title">Search Dataset Track</div>
+      <div class="search-box">
+        <input type="text" id="songInput" placeholder="Type a song title... (e.g. Stay, Creep)" />
+        <button class="search-btn" id="searchBtn">GUESS</button>
+      </div>
+      <div class="error-msg" id="errorMsg"></div>
+
+      <div id="audioProfileContainer" style="display: none;">
+        <div class="card-title" style="margin: 24px 0 8px 0;">Dataset Audio Profile</div>
+        <div class="profile-grid" id="profileGrid"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Classification Output</div>
+      <div id="resultContent" style="display: none;">
+        <div class="matched-meta">Analyzed: <span id="lblTitle"></span> by <span id="lblArtist"></span></div>
+        <div style="margin-bottom: 20px;"><span class="profile-lbl">Predicted Genre</span><div class="genre-name" id="genreName">—</div></div>
+        <div id="probList"></div>
+      </div>
+      <div id="resultPlaceholder" style="color: var(--muted); font-size: 0.75rem; text-align: center; padding-top: 40px;">Enter a song title to generate classification vectors.</div>
+
+      <div id="recSection" style="display: none; margin-top: 24px; border-top: 1px dashed var(--border); padding-top: 20px;">
+        <div class="card-title" style="margin-bottom: 4px;">Top Genre Recommendations</div>
+        <div class="song-list" id="songList"></div>
+      </div>
+    </div>
+
+    <div class="card presets-card">
+      <div class="card-title">Popular Track Presets</div>
+      <div class="presets-grid" id="presets"></div>
+    </div>
+  </main>
+
+<script>
+// Popular dataset entries across diverse genres to test immediately
+const PRESETS = ["Stay", "Creep", "Unholy", "As It Was", "Sweater Weather", "Yellow", "Starboy", "Intro"];
+const SERVER = "http://127.0.0.1:5000";
+
+const presetsEl = document.getElementById("presets");
+PRESETS.forEach(p => {
+  const btn = document.createElement("button");
+  btn.className = "preset-btn";
+  btn.textContent = p;
+  btn.addEventListener("click", () => {
+    document.getElementById("songInput").value = p;
+    predictSong(p);
+  });
+  presetsEl.appendChild(btn);
+});
+
+document.getElementById("searchBtn").addEventListener("click", () => {
+  const query = document.getElementById("songInput").value;
+  predictSong(query);
+});
+
+document.getElementById("songInput").addEventListener("keypress", (e) => {
+  if (e.key === 'Enter') predictSong(document.getElementById("songInput").value);
+});
+
+async function predictSong(title) {
+  const errorMsg = document.getElementById("errorMsg");
+  errorMsg.style.display = "none";
+  
+  try {
+    const res = await fetch(`${SERVER}/predict`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ song_name: title }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Server issue occurred");
+
+    renderUI(data);
+  } catch (e) {
+    errorMsg.textContent = "⚠ " + e.message;
+    errorMsg.style.display = "block";
+  }
+}
+
+function renderUI(data) {
+  document.getElementById("resultPlaceholder").style.display = "none";
+  document.getElementById("resultContent").style.display = "block";
+  document.getElementById("audioProfileContainer").style.display = "block";
+
+  document.getElementById("lblTitle").textContent = data.matched_title;
+  document.getElementById("lblArtist").textContent = data.matched_artist;
+  document.getElementById("genreName").textContent = data.genre.toUpperCase();
+
+  // Render Features Profile
+  const pGrid = document.getElementById("profileGrid");
+  pGrid.innerHTML = "";
+  for (const [k, v] of Object.entries(data.features)) {
+    pGrid.innerHTML += `<div class="profile-item"><div class="profile-lbl">${k}</div><div class="profile-val">${v}</div></div>`;
+  }
+
+  // Render Probabilities
+  const list = document.getElementById("probList");
+  list.innerHTML = "";
+  data.top5.forEach(item => {
+    list.innerHTML += `
+      <div class="prob-row">
+        <span class="prob-genre">${item.genre}</span>
+        <div class="prob-bar-track"><div class="prob-bar-fill" style="width:${item.probability}%"></div></div>
+        <span class="prob-pct">${item.probability}%</span>
+      </div>`;
+  });
+
+  // Render Recs
+  const recSection = document.getElementById("recSection");
+  const sList = document.getElementById("songList");
+  sList.innerHTML = "";
+  if(data.songs && data.songs.length > 0) {
+    recSection.style.display = "block";
+    data.songs.forEach((song, i) => {
+      sList.innerHTML += `<div class="song-item"><span class="song-rank">#${i+1}</span><div><div class="song-title">${song.track_name}</div><div class="song-artist">${song.artists}</div></div></div>`;
+    });
+  } else { recSection.style.display = "none"; }
+}
+
+async function checkHealth() {
+  try {
+    const res = await fetch(`${SERVER}/health`);
+    if (res.ok) {
+      document.getElementById("statusDot").className = "dot online";
+      document.getElementById("statusText").textContent = "server online";
+    }
+  } catch {
+    document.getElementById("statusDot").className = "dot error";
+    document.getElementById("statusText").textContent = "server offline";
+  }
+}
+checkHealth();
+</script>
+</body>
+</html>
